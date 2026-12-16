@@ -815,7 +815,9 @@ func (m *Miner) handleStallSample() {
 				return
 			}
 			go func() {
-				m.updateBlockTemplate(false)
+				if err := m.updateBlockTemplate(false); err != nil {
+    				return
+				}
 				if m.IsCPUMiner() && m.cfg.Generate {
 					m.worker.Update()
 				}
@@ -928,6 +930,9 @@ func (m *Miner) StartPoAMining() {
 }
 
 func (m *Miner) notifyBlockTemplate() {
+	if m.worker == nil {
+        return
+    }
 	var err error
 	var bt *json.RemoteGBTResult
 	if m.RpcSer != nil {
