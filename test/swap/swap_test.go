@@ -219,7 +219,7 @@ func TestSwap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = pairCall.Approve(authCaller, txROUTERD.ContractAddress, testutils.MAX_UINT256)
+	approveTx, err := pairCall.Approve(authCaller, txROUTERD.ContractAddress, testutils.MAX_UINT256)
 	if err != nil {
 		t.Fatal(err)
 	}
