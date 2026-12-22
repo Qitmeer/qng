@@ -13,6 +13,7 @@ import (
 	"github.com/ethereum/go-ethereum/accounts/abi/bind"
 	"github.com/ethereum/go-ethereum/common"
 	etype "github.com/ethereum/go-ethereum/core/types"
+	ethereum "github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/crypto"
 	"log"
 	"math/big"
@@ -66,7 +67,32 @@ func GetSerializedBlock(node *MockNode, h *hash.Hash) (*types.SerializedBlock, e
 	}
 	return block, nil
 }
+func waitForEVMReceipt(t *testing.T, h *MockNode, txHash common.Hash) {
+	t.Helper()
+	// Wait for EVM execution to finish before submitting the next transaction
+	// from the same account; otherwise PendingNonceAt may return a stale nonce.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		receipt, err := h.GetEvmClient().TransactionReceipt(ctx, txHash)
+		if err == nil && receipt != nil {
+			return
+		}
+		if err != nil && !errors.Is(err, ethereum.NotFound) {
+			t.Fatalf("get receipt for %s: %v", txHash, err)
+		}
+
+		select {
+		case <-ctx.Done():
+			t.Fatalf("timed out waiting for EVM receipt: %s", txHash)
+		case <-ticker.C:
+		}
+	}
+}
 func GenerateBlocksWaitForTxs(t *testing.T, h *MockNode, txs []string) {
 	if h.Node().Config.GenerateOnTx {
 		WaitForTxs(t, h, txs)
@@ -109,6 +135,11 @@ func GenerateBlocksWaitForTxs(t *testing.T, h *MockNode, txs []string) {
 			}
 		}
 		if all {
+			for txHash := range txsM {
+				if strings.HasPrefix(txHash, "0x") {
+					waitForEVMReceipt(t, h, common.HexToHash(txHash))
+				}
+			}
 			return
 		}
 		if i >= tryMax-1 {

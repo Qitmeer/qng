@@ -219,10 +219,13 @@ func TestSwap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = pairCall.Approve(authCaller, txROUTERD.ContractAddress, testutils.MAX_UINT256)
+	approveTx, err := pairCall.Approve(authCaller, txROUTERD.ContractAddress, testutils.MAX_UINT256)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Wait for approval execution before submitting the liquidity-removal transaction.
+	testutils.GenerateBlocksWaitForTxs(t, h, []string{approveTx.Hash().Hex()})
+
 	testutils.GenerateBlocks(t, h, 1)
 	deadline = time.Now().Add(15 * time.Minute).Unix()
 	txRemove, err := routerCall.RemoveLiquidityETH(authCaller, txD.ContractAddress, lpBalance, big.NewInt(0), big.NewInt(0), acc.EvmAcct.Address, big.NewInt(deadline))
